@@ -2,6 +2,9 @@
   "name": "idea-explorer",
   "version": "1.0.0",
   "type": "module",
+  "engines": {
+    "node": ">=22.12.0"
+  },
   "private": true,
   "description": "A Cloudflare Worker that explores ideas using Claude and commits research to GitHub",
   "scripts": {
@@ -50,6 +53,8 @@
     "zod": "^4.6.7"
   },
   "overrides": {
+    "glob": "^14.0.8",
+    "minimatch": "^11.0.8",
     "sharp": "^0.35.5",
     "undici": "^7.30.2",
     "ws": "^8.23.1"
