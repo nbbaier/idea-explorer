@@ -46,11 +46,25 @@ vi.mock("../utils/slug", () => ({
 }));
 
 describe("ExplorationWorkflow", () => {
+  const kvStore = new Map<string, string>();
+  const mockKV = {
+    get: vi.fn((key: string, type?: string) => {
+      const value = kvStore.get(key) ?? null;
+      return Promise.resolve(
+        value !== null && type === "json" ? JSON.parse(value) : value
+      );
+    }),
+    put: vi.fn((key: string, value: string) => {
+      kvStore.set(key, value);
+      return Promise.resolve();
+    }),
+  } as unknown as KVNamespace;
+
   const mockEnv = {
-    IDEA_EXPLORER_JOBS: {} as KVNamespace,
-    GITHUB_PAT: "test-pat",
-    GITHUB_REPO: "owner/repo",
-    GITHUB_BRANCH: "main",
+    IDEA_EXPLORER_JOBS: mockKV,
+    GH_PAT: "test-pat",
+    GH_REPO: "owner/repo",
+    GH_BRANCH: "main",
     ANTHROPIC_API_KEY: "test-key",
   };
 
@@ -67,6 +81,7 @@ describe("ExplorationWorkflow", () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    kvStore.clear();
   });
 
   it("should run the full workflow successfully", async () => {
@@ -87,7 +102,7 @@ describe("ExplorationWorkflow", () => {
 
     // Mock AnthropicClient
     const mockAnthropic = {
-      generateResearch: vi.fn().mockResolvedValue(
+      generateResearchStreaming: vi.fn().mockResolvedValue(
         Result.ok({
           content: "Research content",
           inputTokens: 100,
@@ -153,7 +168,11 @@ describe("ExplorationWorkflow", () => {
       expect.any(Function)
     );
 
-    expect(mockAnthropic.generateResearch).toHaveBeenCalled();
+    expect(mockAnthropic.generateResearchStreaming).toHaveBeenCalled();
+    expect(JSON.parse(kvStore.get("stream:test-job") ?? "{}")).toMatchObject({
+      content: "Research content",
+      status: "complete",
+    });
     expect(mockGithub.createFile).toHaveBeenCalled();
 
     const updateJobCalls = vi.mocked(updateJob).mock.calls;
@@ -202,7 +221,7 @@ describe("ExplorationWorkflow", () => {
     );
 
     const mockAnthropic = {
-      generateResearch: vi.fn().mockResolvedValue(
+      generateResearchStreaming: vi.fn().mockResolvedValue(
         Result.ok({
           content: "New research content",
           inputTokens: 10,
@@ -358,7 +377,7 @@ describe("ExplorationWorkflow", () => {
       );
 
       const mockAnthropic = {
-        generateResearch: vi.fn().mockResolvedValue(
+        generateResearchStreaming: vi.fn().mockResolvedValue(
           Result.ok({
             content: "New research content",
             inputTokens: 100,
@@ -406,7 +425,7 @@ describe("ExplorationWorkflow", () => {
       );
 
       // Verify the workflow completed successfully
-      expect(mockAnthropic.generateResearch).toHaveBeenCalled();
+      expect(mockAnthropic.generateResearchStreaming).toHaveBeenCalled();
       expect(mockGithub.createFile).toHaveBeenCalled();
     });
 
@@ -444,7 +463,7 @@ describe("ExplorationWorkflow", () => {
       );
 
       const mockAnthropic = {
-        generateResearch: vi.fn().mockResolvedValue(
+        generateResearchStreaming: vi.fn().mockResolvedValue(
           Result.ok({
             content: "New research content",
             inputTokens: 100,
@@ -495,7 +514,7 @@ describe("ExplorationWorkflow", () => {
       );
 
       // Workflow should still complete successfully
-      expect(mockAnthropic.generateResearch).toHaveBeenCalled();
+      expect(mockAnthropic.generateResearchStreaming).toHaveBeenCalled();
     });
 
     it("should handle incomplete job (status not completed)", async () => {
@@ -541,7 +560,7 @@ describe("ExplorationWorkflow", () => {
       );
 
       const mockAnthropic = {
-        generateResearch: vi.fn().mockResolvedValue(
+        generateResearchStreaming: vi.fn().mockResolvedValue(
           Result.ok({
             content: "New research content",
             inputTokens: 100,
@@ -589,7 +608,7 @@ describe("ExplorationWorkflow", () => {
       );
 
       // Workflow should still complete successfully
-      expect(mockAnthropic.generateResearch).toHaveBeenCalled();
+      expect(mockAnthropic.generateResearchStreaming).toHaveBeenCalled();
     });
 
     it("should handle malformed GitHub URL", async () => {
@@ -634,7 +653,7 @@ describe("ExplorationWorkflow", () => {
       );
 
       const mockAnthropic = {
-        generateResearch: vi.fn().mockResolvedValue(
+        generateResearchStreaming: vi.fn().mockResolvedValue(
           Result.ok({
             content: "New research content",
             inputTokens: 100,
@@ -685,7 +704,7 @@ describe("ExplorationWorkflow", () => {
       );
 
       // Workflow should still complete successfully
-      expect(mockAnthropic.generateResearch).toHaveBeenCalled();
+      expect(mockAnthropic.generateResearchStreaming).toHaveBeenCalled();
     });
 
     it("should handle getFile errors gracefully", async () => {
@@ -737,7 +756,7 @@ describe("ExplorationWorkflow", () => {
       );
 
       const mockAnthropic = {
-        generateResearch: vi.fn().mockResolvedValue(
+        generateResearchStreaming: vi.fn().mockResolvedValue(
           Result.ok({
             content: "New research content",
             inputTokens: 100,
@@ -785,7 +804,7 @@ describe("ExplorationWorkflow", () => {
       );
 
       // Workflow should still complete successfully
-      expect(mockAnthropic.generateResearch).toHaveBeenCalled();
+      expect(mockAnthropic.generateResearchStreaming).toHaveBeenCalled();
     });
 
     it("should handle getFile returning null content", async () => {
@@ -839,7 +858,7 @@ describe("ExplorationWorkflow", () => {
       );
 
       const mockAnthropic = {
-        generateResearch: vi.fn().mockResolvedValue(
+        generateResearchStreaming: vi.fn().mockResolvedValue(
           Result.ok({
             content: "New research content",
             inputTokens: 100,
@@ -887,7 +906,7 @@ describe("ExplorationWorkflow", () => {
       );
 
       // Workflow should still complete successfully
-      expect(mockAnthropic.generateResearch).toHaveBeenCalled();
+      expect(mockAnthropic.generateResearchStreaming).toHaveBeenCalled();
     });
   });
 });
