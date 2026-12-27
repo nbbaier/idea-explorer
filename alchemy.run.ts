@@ -15,13 +15,18 @@ const app = await alchemy("idea-explorer", {
   adopt: true,
 });
 
+// Every stage shares one Cloudflare account. Only prod may use the unsuffixed
+// names: a preview that adopted them would repoint the live workflow, and
+// destroying that preview would delete the live job data.
+const stageSuffix = app.stage === "prod" ? "" : `-${app.stage}`;
+
 const jobsKv = await KVNamespace("jobs", {
-  title: "idea-explorer-jobs",
+  title: `idea-explorer-jobs${stageSuffix}`,
   adopt: true,
 });
 
 const explorationWorkflow = Workflow("exploration", {
-  workflowName: "exploration-workflow",
+  workflowName: `exploration-workflow${stageSuffix}`,
   className: "ExplorationWorkflow",
 });
 
