@@ -8,6 +8,7 @@ const {
   mockGenerateText,
   mockProvider,
   mockStepCountIs,
+  mockStreamText,
   mockTool,
   mockWebSearch,
 } = vi.hoisted(() => {
@@ -20,6 +21,7 @@ const {
     mockGenerateText: vi.fn(),
     mockProvider: provider,
     mockStepCountIs: vi.fn(),
+    mockStreamText: vi.fn(),
     mockTool: vi.fn(),
     mockWebSearch: webSearch,
   };
@@ -28,6 +30,7 @@ const {
 vi.mock("ai", () => ({
   generateText: mockGenerateText,
   stepCountIs: mockStepCountIs,
+  streamText: mockStreamText,
   tool: mockTool,
 }));
 
@@ -65,7 +68,7 @@ describe("AnthropicClient", () => {
     await client.generateResearch(defaultParams);
 
     expect(mockCreateAnthropic).toHaveBeenCalledWith({ apiKey: "key" });
-    expect(mockProvider).toHaveBeenCalledWith("claude-sonnet-4-5");
+    expect(mockProvider).toHaveBeenCalledWith("claude-sonnet-5-6");
     const options = mockGenerateText.mock.calls[0]?.[0];
     expect(options.tools.web_search).toBe("web_search_tool");
     expect(options.tools.read_research).toBeUndefined();
@@ -76,7 +79,7 @@ describe("AnthropicClient", () => {
 
     await client.generateResearch(defaultParams);
 
-    expect(mockProvider).toHaveBeenCalledWith("claude-opus-4-5");
+    expect(mockProvider).toHaveBeenCalledWith("claude-opus-5-6");
   });
 
   it("registers read_research only when toolExecutor provided", async () => {
@@ -234,5 +237,58 @@ describe("AnthropicClient", () => {
     if (Result.isError(result)) {
       expect(result.error.name).toBe("AnthropicApiError");
     }
+  });
+
+  describe("generateResearchStreaming", () => {
+    const mockStream = (chunks: string[], error?: Error) => {
+      mockStreamText.mockImplementation((options) => ({
+        textStream: (async function* () {
+          yield* chunks;
+          if (error) {
+            await options.onError({ error });
+          }
+        })(),
+        totalUsage: Promise.resolve({ inputTokens: 1, outputTokens: 2 }),
+        steps: Promise.resolve([{}]),
+        finishReason: Promise.resolve("stop"),
+      }));
+    };
+    const run = async (onChunk = vi.fn()) => {
+      const client = new AnthropicClient({ apiKey: "key", model: "sonnet" });
+      return await client.generateResearchStreaming(defaultParams, onChunk);
+    };
+
+    it("returns the streamed text and forwards each chunk", async () => {
+      mockStream(["Hello ", "world"]);
+      const onChunk = vi.fn().mockResolvedValue(undefined);
+
+      const result = await run(onChunk);
+
+      expect(result.unwrap().content).toBe("Hello world");
+      expect(onChunk.mock.calls).toEqual([["Hello "], ["world"]]);
+    });
+
+    it.each([
+      ["before any output", []],
+      ["after partial output", ["Partial"]],
+    ])("surfaces an API error raised %s", async (_when, chunks) => {
+      mockStream(chunks, new Error("model: old-model was not found"));
+
+      const result = await run();
+
+      expect(Result.isError(result) && result.error.message).toContain(
+        "model: old-model was not found"
+      );
+    });
+
+    it("fails when the response has no text", async () => {
+      mockStream([]);
+
+      const result = await run();
+
+      expect(Result.isError(result) && result.error.message).toContain(
+        "Claude returned no text (stop)"
+      );
+    });
   });
 });
