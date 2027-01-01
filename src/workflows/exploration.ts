@@ -333,7 +333,7 @@ async function writeExplorationLogToGitHub(
   } else {
     const createLogResult = await github.createFile(
       logPath,
-      JSON.stringify([explorationLog], null, 2),
+      `${JSON.stringify([explorationLog], null, 2)}\n`,
       `log: ${slug}`
     );
     throwOnError(createLogResult, "Failed to create log file");
@@ -804,7 +804,7 @@ async function writeExplorationLog(
 
   const updateResult = await github.updateFile(
     logPath,
-    JSON.stringify(logs, null, 2),
+    `${JSON.stringify(logs, null, 2)}\n`,
     existingLog.sha,
     commitMessage
   );
