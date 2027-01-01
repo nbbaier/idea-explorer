@@ -173,7 +173,12 @@ describe("ExplorationWorkflow", () => {
       content: "Research content",
       status: "complete",
     });
-    expect(mockGithub.createFile).toHaveBeenCalled();
+    // Biome checks these logs, so they need a trailing newline
+    expect(mockGithub.createFile).toHaveBeenCalledWith(
+      expect.stringContaining("exploration-log.json"),
+      expect.stringContaining("\n]\n"),
+      expect.any(String)
+    );
 
     const updateJobCalls = vi.mocked(updateJob).mock.calls;
     const completedCall = updateJobCalls.find(

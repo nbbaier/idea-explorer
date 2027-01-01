@@ -24,6 +24,7 @@ export interface ToolExecutor {
 
 const ALLOWLIST_REGEX = /^[a-zA-Z0-9][a-zA-Z0-9/_.-]{0,199}$/;
 const IDEAS_PREFIX = "ideas/";
+const RESEARCH_FILE = "research.md";
 const MAX_FILE_BYTES = 50 * 1024;
 
 type PathValidationResult =
@@ -45,9 +46,20 @@ export function createToolExecutor(github: GitHubClient): ToolExecutor {
         return failReadResearch("path_validation", validation.message);
       }
 
-      const normalizedPath = validation.path;
-      const fullPath = `${IDEAS_PREFIX}${normalizedPath}`;
-      const fileResult = await github.getFile(fullPath, { includeMeta: true });
+      let normalizedPath = validation.path;
+      let fileResult = await github.getFile(
+        `${IDEAS_PREFIX}${normalizedPath}`,
+        { includeMeta: true }
+      );
+
+      // The prompt lists past research by folder name, so a folder means the
+      // research document inside it.
+      if (fileResult.status === "ok" && fileResult.value?.type === "dir") {
+        normalizedPath = `${normalizedPath}/${RESEARCH_FILE}`;
+        fileResult = await github.getFile(`${IDEAS_PREFIX}${normalizedPath}`, {
+          includeMeta: true,
+        });
+      }
 
       if (fileResult.status === "error") {
         return failReadResearch(

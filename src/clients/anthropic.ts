@@ -61,7 +61,7 @@ function buildTools(
   if (toolExecutor) {
     tools.read_research = tool({
       description:
-        "Read an existing research document from the repository. Path is relative to ideas/ directory.",
+        "Read an existing research document from the repository. Path is a folder name exactly as shown in the Related Research list, or a file path relative to the ideas/ directory.",
       inputSchema: z.object({
         path: z.string().min(1).max(200),
       }),
