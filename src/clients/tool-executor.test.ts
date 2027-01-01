@@ -176,19 +176,56 @@ describe("ToolExecutor", () => {
     });
   });
 
-  it("returns error for directory response", async () => {
-    const dir: NonFileContent = {
-      path: "ideas/dir",
-      type: "dir",
-    };
-    const { executor } = createExecutor(dir);
+  it("reads research.md when given a research folder", async () => {
+    const { executor, github } = createExecutor(null);
+    vi.mocked(github.getFile)
+      .mockResolvedValueOnce(
+        Result.ok({ path: "ideas/2026-01-22-snake", type: "dir" }) as never
+      )
+      .mockResolvedValueOnce(
+        Result.ok({
+          content: "# Snake",
+          sha: "sha",
+          path: "ideas/2026-01-22-snake/research.md",
+          size: 7,
+          type: "file",
+        })
+      );
+
+    const result = await executor.readResearch("2026-01-22-snake");
+
+    expect(result).toEqual({ ok: true, content: "# Snake", bytes: 7 });
+    expect(github.getFile).toHaveBeenLastCalledWith(
+      "ideas/2026-01-22-snake/research.md",
+      { includeMeta: true }
+    );
+  });
+
+  it("returns not found when a folder has no research.md", async () => {
+    const { executor, github } = createExecutor(null);
+    vi.mocked(github.getFile).mockResolvedValueOnce(
+      Result.ok({ path: "ideas/dir", type: "dir" }) as never
+    );
 
     const result = await executor.readResearch("dir");
 
     expect(result).toEqual({
       ok: false,
+      error_type: "file_not_found",
+      message: "File not found: dir/research.md",
+    });
+  });
+
+  it("returns error for a path that is not a file or folder", async () => {
+    const link: NonFileContent = { path: "ideas/link", type: "symlink" };
+    const { executor } = createExecutor(link);
+
+    const result = await executor.readResearch("link");
+
+    expect(result).toEqual({
+      ok: false,
       error_type: "api_error",
-      message: "Path is not a file: dir",
+      message: "Path is not a file: link",
     });
   });
 
