@@ -41,11 +41,12 @@ export interface GenerateResearchResult {
 }
 
 const MODEL_MAP = {
-  sonnet: "claude-sonnet-4-5",
-  opus: "claude-opus-4-5",
+  sonnet: "claude-sonnet-5-6",
+  opus: "claude-opus-5-6",
 } as const;
 
-const MAX_OUTPUT_TOKENS = 16_384;
+// These models always think, and thinking counts toward this limit.
+const MAX_OUTPUT_TOKENS = 32_000;
 const MAX_STEPS = 5;
 
 function buildTools(
@@ -149,6 +150,10 @@ export class AnthropicClient {
             toolCalls.push(log);
           }
         });
+        // streamText reports API errors here instead of throwing them. Left
+        // unhandled, they surface as a generic "No output generated", or as
+        // silently truncated text when a later step fails.
+        let streamError: unknown;
         const result = streamText({
           model: provider(MODEL_MAP[this.config.model]),
           system: params.systemPrompt,
@@ -156,6 +161,9 @@ export class AnthropicClient {
           maxOutputTokens: MAX_OUTPUT_TOKENS,
           tools,
           stopWhen: stepCountIs(MAX_STEPS),
+          onError: ({ error }) => {
+            streamError ??= error;
+          },
         });
 
         let fullText = "";
@@ -164,10 +172,19 @@ export class AnthropicClient {
           await onChunk(chunk);
         }
 
-        const [usage, steps] = await Promise.all([
+        if (streamError) {
+          throw streamError;
+        }
+
+        const [usage, steps, finishReason] = await Promise.all([
           result.totalUsage,
           result.steps,
+          result.finishReason,
         ]);
+
+        if (!fullText.trim()) {
+          throw new Error(`Claude returned no text (${finishReason})`);
+        }
 
         return {
           content: fullText,
