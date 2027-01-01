@@ -1,0 +1,42 @@
+[
+  {
+    "jobId": "44275fdf",
+    "idea": "A cooler more interesting version of tic tac toe",
+    "mode": "exploration",
+    "model": "sonnet",
+    "isUpdate": true,
+    "startedAt": "2027-01-01T18:37:24.234Z",
+    "completedAt": "2027-01-01T18:38:00.333Z",
+    "durationMs": 36099,
+    "steps": 3,
+    "toolCalls": [
+      {
+        "name": "read_research",
+        "path": "2026-01-22-a-weird-variant-of-snake",
+        "durationMs": 122,
+        "ok": false,
+        "errorType": "api_error"
+      },
+      {
+        "name": "read_research",
+        "path": "2026-01-14-an-app-to-generate-simple-card-games-52-card-deck",
+        "durationMs": 109,
+        "ok": false,
+        "errorType": "api_error"
+      },
+      {
+        "name": "read_research",
+        "path": "2026-01-22-a-weird-variant-of-snake/README.md",
+        "durationMs": 106,
+        "ok": false,
+        "errorType": "file_not_found"
+      }
+    ],
+    "tokens": {
+      "input": 42260,
+      "output": 4258,
+      "total": 46518
+    },
+    "outputPath": "ideas/2027-01-01-a-cooler-more-interesting-version-of-tic-tac-toe/research.md"
+  }
+]
